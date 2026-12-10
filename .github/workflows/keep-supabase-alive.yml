@@ -12,15 +12,18 @@ jobs:
     steps:
       - name: Ping Supabase REST API
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
         run: |
+          SUPABASE_URL=$(echo "$SUPABASE_URL" | tr -d '[:space:]')
+          SUPABASE_ANON_KEY=$(echo "$SUPABASE_ANON_KEY" | tr -d '[:space:]')
+
           if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
-            echo "Error: SUPABASE_URL or SUPABASE_ANON_KEY secret is not set in GitHub Repository Secrets."
+            echo "Error: Secrets not set. Add SUPABASE_URL and SUPABASE_ANON_KEY (or VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY) in GitHub Repo -> Settings -> Secrets and variables -> Actions."
             exit 1
           fi
 
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+          STATUS=$(curl -s -o /tmp/supabase_resp.txt -w "%{http_code}" \
             "${SUPABASE_URL%/}/rest/v1/clients?select=id&limit=1" \
             -H "apikey: ${SUPABASE_ANON_KEY}" \
             -H "Authorization: Bearer ${SUPABASE_ANON_KEY}")
@@ -28,6 +31,9 @@ jobs:
           echo "Supabase ping HTTP status: $STATUS"
 
           if [ "$STATUS" -lt 200 ] || [ "$STATUS" -ge 300 ]; then
+            echo "Response body:"
+            cat /tmp/supabase_resp.txt
+            echo ""
             echo "Ping failed! Make sure your Supabase project is resumed and secrets are correct."
             exit 1
           fi
